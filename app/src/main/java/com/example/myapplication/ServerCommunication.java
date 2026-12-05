@@ -45,6 +45,7 @@ public class ServerCommunication extends AppCompatActivity {
                     return;
                 }
 
+                Toast.makeText(ServerCommunication.this, "Sending data to server...", Toast.LENGTH_SHORT).show();
                 new PostDataTask().execute("register", name, email);
             }
         });
@@ -60,41 +61,41 @@ public class ServerCommunication extends AppCompatActivity {
             String email = params[2];
             if ("register".equals(operation)) {
                 try {
-                    // Create URL object
                     URL url = new URL(url_register);
-
-                    // Open connection
                     HttpURLConnection connection = (HttpURLConnection) url.openConnection();
                     connection.setRequestMethod("POST");
+                    connection.setConnectTimeout(10000);
+                    connection.setReadTimeout(10000);
                     connection.setDoOutput(true);
                     connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
 
-                    // Prepare POST data
                     String postData = "name=" + name + "&email=" + email;
 
-                    // Write data to output stream
                     OutputStream outputStream = connection.getOutputStream();
                     outputStream.write(postData.getBytes());
                     outputStream.flush();
                     outputStream.close();
 
-                    // Read the response
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
-                    StringBuilder response = new StringBuilder();
-                    String line;
+                    int responseCode = connection.getResponseCode();
+                    if (responseCode == HttpURLConnection.HTTP_OK) {
+                        BufferedReader reader = new BufferedReader(new InputStreamReader(connection.getInputStream()));
+                        StringBuilder response = new StringBuilder();
+                        String line;
 
-                    while ((line = reader.readLine()) != null) {
-                        response.append(line);
+                        while ((line = reader.readLine()) != null) {
+                            response.append(line);
+                        }
+
+                        reader.close();
+                        connection.disconnect();
+                        return response.toString();
+                    } else {
+                        return "Error: Server returned HTTP response code " + responseCode;
                     }
-
-                    reader.close();
-                    connection.disconnect();
-
-                    return response.toString();
 
                 } catch (Exception e) {
                     Log.e(TAG, "Error posting data", e);
-                    return null;
+                    return "Error: " + e.getMessage();
                 }
             }
 
@@ -111,6 +112,9 @@ public class ServerCommunication extends AppCompatActivity {
                 }
                 Log.d(TAG, "Server Response: " + serverResult);
             } else {
+                if (result != null) {
+                    result.setText("Failed to get server response");
+                }
                 Log.e(TAG, "Failed to get server response");
             }
         }
